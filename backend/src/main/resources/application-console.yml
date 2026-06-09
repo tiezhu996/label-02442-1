@@ -1,0 +1,12 @@
+# 控制台模式配置
+spring:
+  main:
+    web-application-type: none  # 禁用 Web 服务器
+
+# 日志配置 - 控制台模式下简化输出
+logging:
+  level:
+    root: WARN
+    com.expense.tracker: INFO
+  pattern:
+    console: "%msg%n"

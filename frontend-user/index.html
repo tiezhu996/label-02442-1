@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>日常开销记录</title>
+    <!-- Tailwind CSS (构建时编译) -->
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="bg-stone-50 min-h-screen">
+    <div id="app" class="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+        
+        <!-- Header -->
+        <header class="mb-8">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h1 class="text-3xl font-semibold text-neutral-800">日常开销</h1>
+                    <p class="text-neutral-400 mt-1">记录生活中的每一笔消费</p>
+                </div>
+                <button onclick="openModal()" 
+                        class="bg-neutral-800 text-white px-5 py-2.5 rounded-xl font-medium 
+                               hover:bg-neutral-700 transition-all duration-200 flex items-center gap-2">
+                    <span class="text-lg">+</span>
+                    <span>新增</span>
+                </button>
+            </div>
+            
+            <!-- 统计卡片 -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-6">
+                <div class="bg-white rounded-2xl p-5 shadow-soft">
+                    <p class="text-neutral-400 text-sm">本月支出</p>
+                    <p id="monthTotal" class="text-2xl font-semibold text-red-400 mt-1">¥0.00</p>
+                </div>
+                <div class="bg-white rounded-2xl p-5 shadow-soft">
+                    <p class="text-neutral-400 text-sm">本月笔数</p>
+                    <p id="monthCount" class="text-2xl font-semibold text-neutral-600 mt-1">0</p>
+                </div>
+                <div class="bg-white rounded-2xl p-5 shadow-soft hidden sm:block">
+                    <p class="text-neutral-400 text-sm">今日支出</p>
+                    <p id="todayTotal" class="text-2xl font-semibold text-neutral-600 mt-1">¥0.00</p>
+                </div>
+            </div>
+        </header>
+
+        <!-- 筛选工具栏 -->
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-soft mb-6">
+            <div class="flex flex-col sm:flex-row gap-3">
+                <!-- 类型选择器 -->
+                <div class="relative shrink-0">
+                    <select id="filterType" onchange="loadExpenses()" 
+                            class="w-full sm:w-auto min-w-[140px] h-11 pl-4 pr-12 rounded-xl 
+                                   border border-stone-200 bg-white text-neutral-700 text-sm
+                                   focus:outline-none focus:ring-2 focus:ring-neutral-200 
+                                   appearance-none cursor-pointer transition-all">
+                        <option value="">全部类型</option>
+                    </select>
+                    <!-- 下拉箭头 -->
+                    <div class="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none">
+                        <svg class="w-4 h-4 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                        </svg>
+                    </div>
+                </div>
+                <!-- 搜索框 -->
+                <div class="relative flex-1">
+                    <div class="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none">
+                        <svg class="w-4 h-4 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                    </div>
+                    <input type="text" id="filterKeyword" placeholder="搜索用途或备注..." 
+                           oninput="debounceSearch()"
+                           class="w-full h-11 pl-11 pr-4 rounded-xl border border-stone-200 bg-white 
+                                  text-neutral-700 text-sm placeholder-neutral-400
+                                  focus:outline-none focus:ring-2 focus:ring-neutral-200 transition-all">
+                </div>
+            </div>
+        </div>
+
+        <!-- 开销列表 -->
+        <div id="expenseList" class="space-y-4">
+            <!-- 列表项将通过JS动态渲染 -->
+        </div>
+
+        <!-- 空状态 -->
+        <div id="emptyState" class="hidden text-center py-16">
+            <div class="text-6xl mb-4">📝</div>
+            <h3 class="text-xl text-neutral-600 mb-2">还没有记录</h3>
+            <p class="text-neutral-400">点击右上角按钮添加第一笔开销吧</p>
+        </div>
+
+        <!-- 加载状态 -->
+        <div id="loadingState" class="hidden text-center py-16">
+            <div class="text-4xl mb-4 animate-pulse">⏳</div>
+            <p class="text-neutral-400">加载中...</p>
+        </div>
+    </div>
+
+    <!-- 新增/编辑弹窗 -->
+    <div id="modal" class="fixed inset-0 bg-black/30 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-3xl w-full max-w-md shadow-lg transform transition-all">
+            <div class="p-6">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 id="modalTitle" class="text-xl font-semibold text-neutral-800">新增开销</h2>
+                    <button onclick="closeModal()" 
+                            class="text-neutral-400 hover:text-neutral-600 transition-colors text-2xl">
+                        ×
+                    </button>
+                </div>
+                
+                <form id="expenseForm" class="space-y-4">
+                    <input type="hidden" id="expenseId">
+                    
+                    <!-- 消费时间 -->
+                    <div>
+                        <label class="block text-sm font-medium text-neutral-600 mb-1.5">消费时间</label>
+                        <input type="datetime-local" id="expenseTime" required
+                               class="w-full px-4 py-3 rounded-xl border border-stone-200 bg-white 
+                                      text-neutral-800 focus:outline-none focus:ring-2 focus:ring-neutral-200 transition-all">
+                    </div>
+                    
+                    <!-- 消费金额 -->
+                    <div>
+                        <label class="block text-sm font-medium text-neutral-600 mb-1.5">消费金额</label>
+                        <div class="relative">
+                            <span class="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400">¥</span>
+                            <input type="number" id="expenseAmount" step="0.01" min="0.01" required
+                                   placeholder="0.00"
+                                   class="w-full pl-8 pr-4 py-3 rounded-xl border border-stone-200 bg-white 
+                                          text-neutral-800 placeholder-neutral-400
+                                          focus:outline-none focus:ring-2 focus:ring-neutral-200 transition-all">
+                        </div>
+                    </div>
+                    
+                    <!-- 消费用途 -->
+                    <div>
+                        <label class="block text-sm font-medium text-neutral-600 mb-1.5">消费用途</label>
+                        <input type="text" id="expensePurpose" required maxlength="100"
+                               placeholder="例如：午餐、打车..."
+                               class="w-full px-4 py-3 rounded-xl border border-stone-200 bg-white 
+                                      text-neutral-800 placeholder-neutral-400
+                                      focus:outline-none focus:ring-2 focus:ring-neutral-200 transition-all">
+                    </div>
+                    
+                    <!-- 消费类型 -->
+                    <div>
+                        <label class="block text-sm font-medium text-neutral-600 mb-1.5">消费类型</label>
+                        <div id="typeSelector" class="flex flex-wrap gap-2">
+                            <!-- 类型按钮将通过JS动态渲染 -->
+                        </div>
+                        <input type="hidden" id="expenseType" required>
+                    </div>
+                    
+                    <!-- 备注 -->
+                    <div>
+                        <label class="block text-sm font-medium text-neutral-600 mb-1.5">备注（可选）</label>
+                        <textarea id="expenseRemark" maxlength="200" rows="2"
+                                  placeholder="添加一些备注..."
+                                  class="w-full px-4 py-3 rounded-xl border border-stone-200 bg-white 
+                                         text-neutral-800 placeholder-neutral-400 resize-none
+                                         focus:outline-none focus:ring-2 focus:ring-neutral-200 transition-all"></textarea>
+                    </div>
+                    
+                    <!-- 按钮组 -->
+                    <div class="flex gap-3 pt-2">
+                        <button type="button" onclick="closeModal()"
+                                class="flex-1 bg-stone-100 text-neutral-700 px-6 py-3 rounded-xl 
+                                       font-medium hover:bg-stone-200 transition-colors">
+                            取消
+                        </button>
+                        <button type="submit"
+                                class="flex-1 bg-neutral-800 text-white px-6 py-3 rounded-xl 
+                                       font-medium hover:bg-neutral-700 transition-colors">
+                            保存
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 删除确认弹窗 -->
+    <div id="deleteModal" class="fixed inset-0 bg-black/30 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-3xl w-full max-w-sm shadow-lg p-6">
+            <div class="text-center">
+                <div class="text-5xl mb-4">🗑️</div>
+                <h3 class="text-lg font-semibold text-neutral-800 mb-2">确认删除</h3>
+                <p class="text-neutral-500 mb-6">删除后无法恢复，确定要删除这条记录吗？</p>
+                <div class="flex gap-3">
+                    <button onclick="closeDeleteModal()"
+                            class="flex-1 bg-stone-100 text-neutral-700 px-6 py-3 rounded-xl 
+                                   font-medium hover:bg-stone-200 transition-colors">
+                        取消
+                    </button>
+                    <button onclick="confirmDelete()"
+                            class="flex-1 bg-red-100 text-red-600 px-6 py-3 rounded-xl 
+                                   font-medium hover:bg-red-200 transition-colors">
+                        删除
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 提示 -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-neutral-800 text-white 
+                           px-6 py-3 rounded-2xl shadow-lg transform translate-y-20 opacity-0 
+                           transition-all duration-300 z-50">
+        <span id="toastMessage"></span>
+    </div>
+
+    <script src="js/app.js"></script>
+</body>
+</html>

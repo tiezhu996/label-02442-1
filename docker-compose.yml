@@ -1,0 +1,52 @@
+services:
+  # 后端服务 - Java Spring Boot (Web 模式)
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: expense-tracker-backend
+    ports:
+      - "8080:8080"
+    volumes:
+      - expense-data:/app/data
+    environment:
+      - DATA_PATH=/app/data/expenses.json
+    command: ["web"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+  # 前端服务 - Nginx 静态托管
+  frontend-user:
+    build:
+      context: ./frontend-user
+      dockerfile: Dockerfile
+    container_name: expense-tracker-frontend
+    ports:
+      - "8081:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  # 控制台服务 - 交互式命令行 (按需启动)
+  console:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: expense-tracker-console
+    stdin_open: true
+    tty: true
+    volumes:
+      - expense-data:/app/data
+    environment:
+      - DATA_PATH=/app/data/expenses.json
+    command: ["console"]
+    profiles:
+      - console
+
+volumes:
+  expense-data:
+    driver: local

@@ -1,0 +1,2 @@
+# 确保 shell 脚本在 Windows 下检出为 LF，避免 CRLF 导致 Docker 执行失败
+*.sh text eol=lf
